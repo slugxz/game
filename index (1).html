@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ШмотДроп</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font:14px system-ui,sans-serif;padding:14px 14px 84px}
+header{display:flex;justify-content:space-between;align-items:center;font-size:19px;font-weight:800;border-bottom:1px solid #2a2a2a;padding-bottom:12px}
+header b{border:1px solid #fff;border-radius:99px;padding:4px 12px;font-size:14px}
+h3{font-size:14px;margin:16px 0 0;font-weight:600}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:10px 0}
+.c{background:#101010;border:1px solid #2a2a2a;border-radius:10px;padding:8px;text-align:center;cursor:pointer;font-size:12px}
+.r1{border-bottom:3px solid #555}.r2{border-bottom:3px solid #aaa}.r3{border-bottom:3px solid #fff}.sel{background:#262626;border-color:#fff}
+.ph{aspect-ratio:1;background:#fff;color:#000;border-radius:6px;margin-bottom:6px;display:grid;place-items:center;overflow:hidden;position:relative;font-size:22px;font-weight:800}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+button,input{font:inherit;border-radius:8px;border:1px solid #fff;padding:11px 14px;margin:4px 0;background:#fff;color:#000;font-weight:700}
+button:disabled{opacity:.35}input{width:100%;background:#000;color:#fff;border-color:#2a2a2a;font-weight:400}.w{width:100%}
+.o{background:#000;color:#fff;border-color:#2a2a2a}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#000;border-top:1px solid #2a2a2a}
+nav button{flex:1;background:#000;color:#777;border:0;border-radius:0;margin:0;padding:18px 0}nav .on{color:#fff;box-shadow:inset 0 2px #fff}
+#reel{overflow:hidden;position:relative;margin:10px 0}#reel:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:#f33}
+#tape{display:flex}#tape .c{flex:0 0 100px;margin-right:8px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.box{border:1px dashed #444;border-radius:10px;padding:8px;text-align:center;min-height:150px}
+#ring{width:220px;height:220px;margin:16px auto;border-radius:50%;position:relative;display:grid;place-items:center;font-size:30px;font-weight:800}
+#ring:before{content:"";position:absolute;inset:14px;background:#000;border-radius:50%}#ring span{position:relative}
+#arrow{position:absolute;inset:0;transition:transform 4s cubic-bezier(.1,.7,.1,1)}#arrow:after{content:"";position:absolute;left:calc(50% - 8px);top:-4px;border:8px solid transparent;border-top:18px solid #f33}
+.row{display:flex;gap:6px}.row button{flex:1}
+#doll{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+</style></head><body>
+<header><span>ШмотДроп</span><b id="bal"></b></header>
+<p id="msg" role="status"></p><main id="app"></main><nav id="nav"></nav>
+<script>
+// Вещи: [название, цена, редкость 0-3, слот, значок]. Бренды выдуманы.
+const I=[["Носки Adidas Cushioned Crew",50,0,"feet","🧦"],["Кепка Nike Heritage86",150,0,"head","🧢"],["Футболка Supreme Box Logo",200,0,"top","👕"],["Джинсы Levi's 501",400,1,"legs","👖"],["Кеды Converse Chuck 70",600,1,"feet","👟"],["Очки Ray-Ban Wayfarer",900,1,"face","🕶️"],["Куртка The North Face Nuptse",2000,2,"top","🧥"],["Сумка Gucci GG Marmont",3500,2,"bag","👜"],["Часы Rolex Submariner",9000,3,"bag","⌚"],["Кепка New Era 59Fifty",15000,3,"head","🎩"]];
+// Кейсы: [название, цена, значок, номера вещей, шансы]
+const K=[["Уличный",200,"I",[0,1,2,3,4],[35,30,20,10,5]],["Модный",800,"II",[2,3,4,5,6,7],[30,25,20,14,8,3]],["Люкс",3000,"III",[5,6,7,8,9],[40,30,20,7,3]]];
+const slots={head:"Голова",face:"Лицо",top:"Верх",legs:"Низ",feet:"Обувь",bag:"Аксессуар"};
+let S={bal:3000,inv:[],wear:{},day:""},tab="cases",busy=false,a=null,t=null;
+try{S=JSON.parse(localStorage.getItem("drop"))||S}catch(e){}
+const $=id=>document.getElementById(id),say=x=>$("msg").textContent=x;
+const save=()=>{try{localStorage.setItem("drop",JSON.stringify(S))}catch(e){}};
+const pic=i=>`<div class="ph">${I[i][0].split(" ")[1]}<img src="img/${i}.jpg" alt="" onerror="this.remove()"></div>`;
+const card=(i,attr="",cls="")=>`<div class="c r${I[i][2]} ${cls}" ${attr}>${pic(i)}${I[i][0]}<br><b>${I[i][1]} ₽</b></div>`;
+const slot=(i,text)=>`<div class="box">${i===null?text:card(i)}</div>`;
+const inv=(fn,sel)=>S.inv.length?`<div class="g">${S.inv.map((i,n)=>card(i,`onclick="${fn}(${n})"`,n===sel?"sel":"")).join("")}</div>`:"<p>Инвентарь пуст. Открой кейс.</p>";
+function take(n){const i=S.inv.splice(n,1)[0];for(const s in S.wear)if(S.wear[s]===i&&!S.inv.includes(i))delete S.wear[s];return i}
+function go(x){if(busy)return;tab=x;a=t=null;say("");draw()}
+function draw(){
+ save();$("bal").textContent=S.bal+" ₽";
+ $("nav").innerHTML=[["cases","Кейсы"],["up","Апгрейд"],["trade","Трейды"],["me","Профиль"]].map(([k,v])=>`<button class="${k===tab?"on":""}" onclick="go('${k}')">${v}</button>`).join("");
+ let h="";
+ if(tab==="cases")h=`<div class="g">${K.map((k,n)=>`<div class="c r${n+1}" onclick="view(${n})"><div class="ph">${k[2]}</div>${k[0]}<br><b class="m">${k[1]} ₽</b></div>`).join("")}</div><button onclick="bonus()">Забрать бонус дня: 500 ₽</button>`;
+ const mine=a===null?null:S.inv[a];
+ if(tab==="up"){const p=chance(),deg=p*360;h=`<div class="duo">${slot(mine,"Твоя вещь")}${slot(t,"Цель")}</div><div id="ring" style="background:conic-gradient(#fff ${deg}deg,#222 0)"><div id="arrow"></div><span>${(p*100).toFixed(1)}%</span></div><div class="row">${[2,5,10].map(x=>`<button class="o" onclick="mult(${x})">x${x}</button>`).join("")}</div><button class="w" id="go" onclick="upgrade()" ${p?"":"disabled"}>Апгрейд</button><h3>Инвентарь</h3>${inv("pickA",a)}<h3>Цели дороже твоей вещи</h3><div class="g">${I.map((x,i)=>mine!==null&&x[1]>I[mine][1]?card(i,`onclick="pickT(${i})"`,i===t?"sel":""):"").join("")}</div>`}
+ if(tab==="trade")h=`<h3>Обмен (демо, отвечает бот)</h3><input id="user" placeholder="@юзернейм игрока"><div class="duo">${slot(mine,"Ты отдаёшь")}${slot(t,"Ты получаешь")}</div><input id="add" type="number" min="0" placeholder="Доплата, ₽"><button class="w" onclick="trade()">Отправить трейд</button><h3>Твой инвентарь</h3>${inv("pickA",a)}<h3>Что хочешь получить</h3><div class="g">${I.map((x,i)=>card(i,`onclick="pickT(${i})"`,i===t?"sel":"")).join("")}</div>`;
+ if(tab==="me")h=`<div id="doll">${Object.entries(slots).map(([k,v])=>slot(S.wear[k]??null,v)).join("")}</div><h3>Нажми на вещь, чтобы надеть или снять</h3>${inv("wear",a)}${a!==null?`<button class="w" onclick="sell()">Продать за ${I[mine][1]} ₽</button>`:""}`;
+ $("app").innerHTML=h;
+}
+function view(n){const k=K[n];say("");$("app").innerHTML=`<div id="reel"><div id="tape"></div></div><button id="open" onclick="openCase(${n})">Открыть за ${k[1]} ₽</button> <button onclick="go('cases')">Назад</button><div class="g">${k[3].map((i,j)=>card(i).replace(/<\/div>$/,`<br>${k[4][j]}%</div>`)).join("")}</div>`}
+function roll(k){let r=Math.random()*100;return k[3].find((_,j)=>(r-=k[4][j])<0)??k[3][0]}
+function openCase(n){
+ const k=K[n];if(busy)return;if(S.bal<k[1])return say("Не хватает рублей. Продай вещь или забери бонус.");
+ const win=roll(k);S.bal-=k[1];S.inv.push(win);save();busy=true;$("open").disabled=true;say("");$("bal").textContent=S.bal+" ₽";
+ const tp=$("tape");tp.style.transition="none";tp.style.transform="none";
+ tp.innerHTML=Array.from({length:35},(_,x)=>card(x===30?win:roll(k))).join("");tp.offsetWidth;
+ tp.style.transition="transform 4s cubic-bezier(.1,.8,.2,1)";tp.style.transform=`translateX(${$("reel").clientWidth/2-30*108-50}px)`;
+ setTimeout(()=>{busy=false;$("open").disabled=false;say("Выпало: "+I[win][0])},4100);
+}
+function bonus(){const d=new Date().toDateString();if(S.day===d)return say("Сегодня бонус уже получен.");S.day=d;S.bal+=500;say("+500 ₽");draw()}
+function keep(fn){const u=$("user")?.value,m=$("add")?.value;fn();draw();if(u!==undefined){$("user").value=u;$("add").value=m}}
+function pickA(n){if(busy)return;keep(()=>{a=n;if(tab==="up")t=null})}
+function pickT(i){if(busy)return;keep(()=>t=i)}
+function mult(x){if(busy||a===null)return say("Сначала выбери свою вещь.");const g=I[S.inv[a]][1]*x;const d=I.map((v,i)=>i).filter(i=>I[i][1]>I[S.inv[a]][1]).sort((i,j)=>Math.abs(I[i][1]-g)-Math.abs(I[j][1]-g));if(d.length){t=d[0];draw()}}
+const chance=()=>a!==null&&t!==null?Math.min(.9,I[S.inv[a]][1]/I[t][1]*.95):0;
+function upgrade(){const p=chance();if(!p||busy)return;const r=Math.random(),win=r<p,goal=t;take(a);if(win)S.inv.push(goal);save();busy=true;$("go").disabled=true;say("");$("arrow").style.transform=`rotate(${1800+r*360}deg)`;
+ setTimeout(()=>{busy=false;a=t=null;draw();say(win?"Успех! Получено: "+I[goal][0]:"Не повезло, вещь сгорела.")},4100)}
+function trade(){
+ const u=$("user").value.trim(),m=Math.floor(+$("add").value||0),w=t;
+ if(!u||a===null||t===null)return say("Укажи юзернейм и выбери обе вещи.");
+ if(m<0||m>S.bal)return say("Неверная доплата.");
+ if(I[S.inv[a]][1]+m<I[w][1])return say(u+" отклонил трейд: мало предлагаешь.");
+ take(a);S.bal-=m;S.inv.push(w);a=t=null;say(u+" принял трейд.");draw();
+}
+function wear(n){const i=S.inv[n],s=I[i][3];a=n;if(S.wear[s]===i)delete S.wear[s];else S.wear[s]=i;say(slots[s]+": "+(S.wear[s]===i?"надето":"снято"));draw()}
+function sell(){const i=take(a);S.bal+=I[i][1];a=null;say("Продано за "+I[i][1]+" ₽");draw()}
+window.Telegram?.WebApp?.ready();window.Telegram?.WebApp?.expand();
+draw();
+</script></body></html>
